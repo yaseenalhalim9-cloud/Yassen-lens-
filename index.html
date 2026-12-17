@@ -314,7 +314,7 @@ function renderCards() {
   $('#cards').innerHTML = SERVICES.map(s => {
     const p = priceOf(s), ms = mediaOf(s), d = descOf(s);
     return '<article class="card rv"><div class="chead"><h3>' + esc(s.name) + '</h3><span class="price">' + (p ? p.toLocaleString('en') + ' ₪' : 'حسب الاتفاق') + '</span></div>' +
-      '<div class="media"><div class="strip" data-s="' + s.id + '">' + ms.map(m => m.t === 'v' ? '<video src="' + m.src + '" poster="' + (m.poster || '') + '" muted loop playsinline controls preload="metadata"></video>' : '<img loading="lazy" src="' + m.src + '" alt="' + esc(s.name) + '">').join('') + '</div>' +
+      '<div class="media"><div class="strip" data-s="' + s.id + '">' + ms.map(m => m.t === 'v' ? '<video data-src="' + m.src + '" poster="' + (m.poster || '') + '" muted loop playsinline controls preload="metadata"></video>' : '<img loading="lazy" src="' + m.src + '" alt="' + esc(s.name) + '">').join('') + '</div>' +
       (ms.length > 1 ? '<span class="cnt">1 / ' + ms.length + '</span>' : '') + '</div>' +
       (d ? '<p class="desc">' + esc(d) + '</p>' : '') +
       '<button class="btn main" data-book="' + s.id + '">احجز الآن</button></article>';
@@ -323,7 +323,13 @@ function renderCards() {
     const c = st.parentNode.querySelector('.cnt'); if (!c) return;
     st.addEventListener('scroll', () => { const n = st.children.length, w = st.scrollWidth / n; const i = Math.min(n - 1, Math.max(0, Math.round(Math.abs(st.scrollLeft) / w))); c.textContent = (i + 1) + ' / ' + n; }, { passive: true });
   });
-  observe();
+  observe(); hydrate();
+}
+function hydrate() {
+  document.querySelectorAll('video[data-src]').forEach(v => {
+    const s = v.dataset.src; v.removeAttribute('data-src');
+    fetch(s).then(r => r.blob()).then(b => { v.src = URL.createObjectURL(b); }).catch(() => { v.src = s; });
+  });
 }
 function renderFB() { $('#fb').innerHTML = FB.map(t => '<div>“' + esc(t) + '”<small>✓✓ واتساب · عميل</small></div>').join(''); }
 let io;
@@ -441,10 +447,10 @@ async function renderAdmin() {
     h += SERVICES.map(s => { const c = CFG[s.id] || {}, ms = (MEDIA[s.id] ? (Array.isArray(MEDIA[s.id]) ? MEDIA[s.id] : Object.values(MEDIA[s.id])) : []).filter(Boolean);
       return '<div class="bk"><h5>' + esc(s.name) + '</h5>' + (s.price ? '<p>السعر الثابت: ' + s.price + ' ₪</p>' : '<label class="f">السعر (₪) — يحدده المدير</label><input class="i" id="pr_' + s.id + '" type="number" inputmode="numeric" value="' + (c.price || '') + '">') +
         '<label class="f">وصف يظهر للزبون (اختياري)</label><textarea class="i" id="ds_' + s.id + '" rows="2">' + esc(c.desc || '') + '</textarea>' +
-        '<div class="mgrid">' + ms.map((m, i) => '<div class="mi">' + (m.t === 'v' ? '<video src="' + m.src + '" muted playsinline></video>' : '<img src="' + m.src + '" alt="">') + '<button data-md="' + s.id + '" data-i="' + i + '">×</button></div>').join('') + '</div>' +
+        '<div class="mgrid">' + ms.map((m, i) => '<div class="mi">' + (m.t === 'v' ? '<video data-src="' + m.src + '" poster="' + (m.poster || '') + '" muted playsinline></video>' : '<img src="' + m.src + '" alt="">') + '<button data-md="' + s.id + '" data-i="' + i + '">×</button></div>').join('') + '</div>' +
         '<div class="acts"><button class="sm g" data-sv="' + s.id + '">حفظ</button><label class="sm" style="cursor:pointer">+ صورة/فيديو<input type="file" accept="image/*,video/*" hidden data-up="' + s.id + '"></label></div></div>'; }).join('');
   }
-  $('#admBody').innerHTML = h + '</div></div>';
+  $('#admBody').innerHTML = h + '</div></div>'; hydrate();
 }
 function curMedia(sid) { const a = MEDIA[sid]; return a ? (Array.isArray(a) ? a.filter(Boolean) : Object.values(a)) : []; }
 $('#admBody').addEventListener('click', async e => {
