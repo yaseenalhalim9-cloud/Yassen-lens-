@@ -252,6 +252,7 @@ const DB = {
   },
   async upload(d) {
     if (!API) return d;
+    d = d.replace(/^data:([^;,]+)[^,]*;base64,/, 'data:$1;base64,'); if (d.length > 4400000) return null;
     try { const r = await post('/api/upload', { dataUrl: d }); return r.ok ? '/api/m/' + r.j.id : null; } catch (e) { return null; }
   }
 };
@@ -488,7 +489,7 @@ $('#admBody').addEventListener('change', async e => {
   const sid = e.target.dataset && e.target.dataset.up; if (!sid) return;
   const f = e.target.files[0]; if (!f) return;
   openEditor(f, async m => {
-    const u = await DB.upload(m.src); if (!u) return alert('تعذّر رفع الملف'); m.src = u;
+    const u = await DB.upload(m.src); if (!u) return alert('تعذّر رفع الملف. غالباً حجمه كبير: اختر مقطعاً أقصر (5 إلى 8 ثواني) وحاول مرة ثانية.'); m.src = u;
     const l = curMedia(sid); l.push(m);
     const ok = await DB.set('media/' + sid, l);
     if (!ok) alert('تعذّر الحفظ (الملف كبير أو التخزين ممتلئ). جرّب فيديو أقصر أو صورة أصغر.');
@@ -552,7 +553,10 @@ function openEditor(file, done) {
     el.onerror = () => msg('تعذّر قراءة الفيديو');
     el.src = url;
     $('#edOk').onclick = async () => {
-      if (!window.MediaRecorder || !cv.captureStream) return msg('المتصفح لا يدعم تصدير الفيديو. جرّب Chrome أو Safari حديث.');
+      if (!window.MediaRecorder || !cv.captureStream) {
+        if (file.size > 3000000) return msg('هذا المتصفح لا يقص الفيديو، والفيديو كبير. افتح الموقع من Safari مباشرة، أو اختر فيديو أصغر من 3 ميغابايت.');
+        const fr0 = new FileReader(); fr0.onload = () => { const m = { t: 'v', src: fr0.result, poster: (paint(), cv.toDataURL('image/jpeg', .7)) }; close(); done(m); }; fr0.readAsDataURL(file); return;
+      }
       const b = $('#edOk'); b.disabled = true; b.textContent = '... جاري المعالجة (' + S.len + ' ث)';
       cancelAnimationFrame(raf); el.pause();
       const W = 480, H = Math.round(W / S.ratio), oc = document.createElement('canvas'); oc.width = W; oc.height = H; const o = oc.getContext('2d');
@@ -560,11 +564,11 @@ function openEditor(file, done) {
       if (Math.abs(el.currentTime - S.st) > 0.05) { el.currentTime = S.st; await new Promise(r => { el.onseeked = r; setTimeout(r, 1500); }); }
       draw(o, W, H, k); const poster = oc.toDataURL('image/jpeg', .75);
       const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'].find(t => MediaRecorder.isTypeSupported(t));
-      const rec = new MediaRecorder(oc.captureStream(30), mime ? { mimeType: mime, videoBitsPerSecond: 1200000 } : { videoBitsPerSecond: 1200000 }), ch = [];
+      const rec = new MediaRecorder(oc.captureStream(30), mime ? { mimeType: mime, videoBitsPerSecond: 900000 } : { videoBitsPerSecond: 900000 }), ch = [];
       rec.ondataavailable = e => { if (e.data.size) ch.push(e.data); };
       rec.onstop = () => {
         cancelAnimationFrame(raf);
-        const blob = new Blob(ch, { type: rec.mimeType || 'video/webm' }), fr = new FileReader();
+        const blob = new Blob(ch, { type: (rec.mimeType || 'video/webm').split(';')[0] }), fr = new FileReader();
         fr.onload = () => { const m = { t: 'v', src: fr.result, poster }; close(); done(m); };
         fr.readAsDataURL(blob);
       };
