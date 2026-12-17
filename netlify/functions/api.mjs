@@ -1,3 +1,4 @@
+
 import { getStore } from "@netlify/blobs";
 const SV = { wedding: ['نوف عرس', 3000], engagement: ['نوف خطبة', 2000], birthday: ['أعياد ميلاد', 600], henna: ['حنة عروس', 2000], katb: ['كتب كتاب (عقد قران)', 2000], custom: ['جلسة حسب الطلب', null], business: ['تصوير مصالح تجارية', null], products: ['تصوير PRODUCTS', null] };
 const COLS = ['bookings', 'blocks', 'services', 'media'];
