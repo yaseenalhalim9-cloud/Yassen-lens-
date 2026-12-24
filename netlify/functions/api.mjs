@@ -25,7 +25,20 @@ export default async (req) => {
     if (p.startsWith('m/')) {
       const id = p.slice(2); if (!/^[a-z0-9]+$/.test(id)) return new Response('', { status: 404 });
       const e = await s.getWithMetadata('file/' + id, { type: 'arrayBuffer' }); if (!e) return new Response('', { status: 404 });
-      return new Response(e.data, { headers: { 'content-type': String(e.metadata.ct || 'application/octet-stream'), 'cache-control': 'public,max-age=31536000,immutable' } });
+      const ct = String(e.metadata.ct || 'application/octet-stream');
+      const total = e.data.byteLength;
+      const base = { 'content-type': ct, 'cache-control': 'public,max-age=31536000,immutable', 'accept-ranges': 'bytes' };
+      const range = req.headers.get('range');
+      const m2 = range && /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+      if (m2 && (m2[1] || m2[2])) {
+        let start, end;
+        if (!m2[1]) { const suffix = Number(m2[2]); start = Math.max(0, total - suffix); end = total - 1; }
+        else { start = Number(m2[1]); end = m2[2] ? Math.min(Number(m2[2]), total - 1) : total - 1; }
+        if (start > end || start >= total) return new Response('', { status: 416, headers: { 'content-range': 'bytes */' + total } });
+        const chunk = e.data.slice(start, end + 1);
+        return new Response(req.method === 'HEAD' ? null : chunk, { status: 206, headers: { ...base, 'content-range': 'bytes ' + start + '-' + end + '/' + total, 'content-length': String(chunk.byteLength) } });
+      }
+      return new Response(req.method === 'HEAD' ? null : e.data, { headers: { ...base, 'content-length': String(total) } });
     }
     if (req.method !== 'POST') return J({ error: 'method' }, 405);
     const body = await req.json();
